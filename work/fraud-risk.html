@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A fraud alert queue sized to a real review budget — Mahesh M</title>
+<meta name="description" content="284,807 real card transactions at a 0.173% fraud rate: two models, honest held-out metrics, and an alert queue with reason codes a reviewer can act on.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c6b5d'/%3E%3Ctext x='32' y='43' font-family='Helvetica,Arial' font-size='30' font-weight='bold' fill='white' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap nav">
+    <a class="brand" href="../index.html"><span class="mark">M</span>Mahesh M</a>
+    <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span><span></span></button>
+    <nav class="nav-links" id="navLinks" aria-label="Main">
+      <a href="../index.html#work">Work</a>
+      <a href="ask-the-data.html">AI approach</a>
+      <a href="../index.html#about">About</a>
+      <a href="../index.html#contact">Contact</a>
+      <a class="nav-cta" href="https://medicare-payments-assistant.streamlit.app/" target="_blank" rel="noopener">Live demo</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="crumbs"><a href="../index.html">Home</a> / <a href="../index.html#work">Work</a> / Fraud and risk</p>
+
+  <header class="case-hero">
+    <p class="eyebrow">Case study 03 · Banking and risk</p>
+    <h1>A fraud alert queue sized to a real review budget</h1>
+    <p class="standfirst">At a fraud rate of 0.173%, a model that says "legitimate" every time is 99.83% accurate and completely useless. This study treats the model as an operations problem instead: how many alerts can a reviewer work, and how much fraud does that queue actually catch?</p>
+    <dl class="meta">
+      <div><dt>Data</dt><dd>ULB/Worldline credit-card transactions, September 2013, OpenML dataset 1597</dd></div>
+      <div><dt>Size</dt><dd>284,807 real transactions, 492 confirmed frauds</dd></div>
+      <div><dt>Stack</dt><dd>scikit-learn, pandas, matplotlib</dd></div>
+      <div><dt>Code</dt><dd><a href="https://github.com/mahesh46m/fraud-detection-risk-analytics" target="_blank" rel="noopener">fraud-detection-risk-analytics</a></dd></div>
+    </dl>
+  </header>
+
+  <div class="case-body-wrap">
+    <section class="case-section">
+      <h2>The question</h2>
+      <p>A fraud team does not get to flag everything. Every alert costs a person minutes, and the queue has a size. So the useful question is not "how accurate is the model" but "if the team can work 1% of transactions, which model finds the most fraud, and what does each alert tell the reviewer?"</p>
+    </section>
+
+    <section class="case-section">
+      <h2>The data</h2>
+      <p>284,807 real card transactions from European cardholders over two days in September 2013, with 492 confirmed frauds. The feature set is anonymized: V1 to V28 are PCA components, while time and amount are real. That constrains what any explanation can honestly say, which is why the reason codes below are deliberately simple.</p>
+    </section>
+
+    <section class="case-section">
+      <h2>How I built it</h2>
+      <ul class="plain">
+        <li><strong>Split honestly.</strong> A stratified 70/30 held-out split, so every metric below is on data the model did not train on.</li>
+        <li><strong>Two models.</strong> A balanced logistic regression as the baseline, and a balanced random forest.</li>
+        <li><strong>Select on PR-AUC, not accuracy.</strong> At this fraud rate, ROC-AUC flatters weak models. Precision-recall is where the ranking quality shows.</li>
+        <li><strong>Size the queue.</strong> Take the top 1% of scores as the alert queue, which is a review budget a team can staff, then count what it catches.</li>
+        <li><strong>Add reason codes.</strong> Each alert carries a plain explanation: very high amount, overnight hours, or model score only.</li>
+        <li><strong>Build the operations view.</strong> Hourly alert aggregates, which is the pattern a monitoring dashboard watches for shifts.</li>
+      </ul>
+      <table class="datatable">
+        <thead><tr><th>Model</th><th>ROC-AUC</th><th>PR-AUC</th><th>Alerts (top 1%)</th><th>Frauds caught</th><th>Precision</th><th>Recall</th></tr></thead>
+        <tbody>
+          <tr><td>Logistic regression</td><td class="num">0.968</td><td class="num">0.705</td><td class="num">854</td><td class="num">127 / 148</td><td class="num">14.9%</td><td class="num">85.8%</td></tr>
+          <tr><td>Random forest</td><td class="num">0.975</td><td class="num">0.781</td><td class="num">854</td><td class="num">125 / 148</td><td class="num">14.6%</td><td class="num">84.5%</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Held-out 30% split, seed 42. The random forest is selected on PR-AUC.</p>
+    </section>
+
+    <section class="case-section">
+      <h2>What the results mean in practice</h2>
+      <div class="findings">
+        <article class="finding">
+          <span class="big">84.5%</span>
+          <h3>The queue catches most fraud at a workable size</h3>
+          <p>With 854 alerts, the selected model routes 125 of the 148 held-out frauds to a reviewer, at 14.6% precision. Roughly one in seven alerts is a real fraud, which is the operating trade-off a review team lives with at this base rate.</p>
+        </article>
+        <article class="finding">
+          <span class="big">0.781</span>
+          <h3>PR-AUC is the honest score</h3>
+          <p>Both models look similar on ROC-AUC, 0.968 against 0.975. On PR-AUC the gap is real: 0.705 against 0.781. Choosing on ROC-AUC alone would have picked a weaker queue.</p>
+        </article>
+        <article class="finding">
+          <span class="big">23 missed</span>
+          <h3>The cost of the budget, stated plainly</h3>
+          <p>Missing 23 of 148 frauds is the price of a 1% queue. Widening the queue catches more fraud at lower precision, and that is a business decision, not a modelling one, so the trade-off is left visible instead of hidden in a threshold.</p>
+        </article>
+        <article class="finding">
+          <span class="big">€58.19</span>
+          <h3>Fraud here skews small</h3>
+          <p>Flagged transactions average €58.19 against €88.65 for non-alerts. In this dataset the small transactions are the suspicious ones, which is exactly the intuition a dollar-only rule would miss.</p>
+        </article>
+        <article class="finding">
+          <span class="big">2,849</span>
+          <h3>Full-data queue, labelled as optimistic</h3>
+          <p>Run over the full file, the threshold flags 2,849 alerts containing 469 of the 492 frauds. That view includes training rows, so it is an upper bound and is labelled that way in the repo. The held-out numbers above are the honest estimate.</p>
+        </article>
+        <article class="finding">
+          <span class="big">3 codes</span>
+          <h3>Every alert says why it fired</h3>
+          <p>Very high amount, overnight hours, or model score only. Simple rules, because the anonymized features do not support a richer explanation, and a reason code a reviewer cannot check is worse than none.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="case-section">
+      <h2>The charts</h2>
+      <div class="charts">
+        <figure>
+          <img src="../img/chart_1-precision-recall.png" alt="Precision-recall curves for the logistic regression and random forest models">
+          <figcaption>Precision-recall curves. The random forest holds more precision at the same recall.</figcaption>
+        </figure>
+        <figure>
+          <img src="../img/chart_2-score-distribution.png" alt="Distribution of model scores for fraud and legitimate transactions">
+          <figcaption>Score distribution for fraud and legitimate transactions.</figcaption>
+        </figure>
+        <figure>
+          <img src="../img/chart_3-alerts-per-hour.png" alt="Bar chart of alerts by hour of day">
+          <figcaption>Alerts by hour, the operations view a monitoring dashboard would watch.</figcaption>
+        </figure>
+        <figure>
+          <img src="../img/chart_4-amount-distribution.png" alt="Distribution of transaction amounts for alerts and non-alerts">
+          <figcaption>Amount distribution for alerts against non-alerts.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="case-section">
+      <h2>What this does not prove</h2>
+      <div class="limits">
+        <h3>Limits, stated up front</h3>
+        <ul>
+          <li>Two days of data from 2013. No seasonality, no concept drift, no merchant or cardholder features, because PCA removed them.</li>
+          <li>A static train/test split, not a time-based one. A production fraud model should be evaluated forward in time, and this one is not.</li>
+          <li>Reason codes are simple rules on amount and time, not learned explanations.</li>
+          <li>There is no cost-sensitive threshold tuning, because the cost of a missed fraud against a false alarm is not in the data.</li>
+          <li>At 284k rows, pandas and scikit-learn are the right size. There is no warehouse layer here, and the scoring steps are written so they could move to one.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="case-section">
+      <h2>Code</h2>
+      <p>The repository holds the download script, model training, the alert-flagging step, the metrics file, the findings write-up and the chart script.</p>
+      <div class="btn-row">
+        <a class="btn btn-ghost" href="https://github.com/mahesh46m/fraud-detection-risk-analytics" target="_blank" rel="noopener">View the repository</a>
+        <a class="btn btn-ghost" href="https://github.com/mahesh46m/fraud-detection-risk-analytics/blob/main/findings.md" target="_blank" rel="noopener">Read findings.md</a>
+      </div>
+    </section>
+  </div>
+
+  <nav class="pager" aria-label="Case studies">
+    <a href="retail-transactions.html"><span>Previous</span>← Retail transactions</a>
+    <a href="ask-the-data.html" style="text-align:right"><span>Next</span>How the AI assistant works →</a>
+  </nav>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <p>Built and maintained by Mahesh M. Data: ULB/Worldline credit-card fraud dataset via OpenML. Charts regenerate from the code in the repository.</p>
+    <p><a href="https://github.com/mahesh46m" target="_blank" rel="noopener">GitHub</a> · <a href="https://www.linkedin.com/in/mahesh-m-62887639b/" target="_blank" rel="noopener">LinkedIn</a> · <a href="mailto:itsmahesh46@gmail.com">Email</a></p>
+  </div>
+</footer>
+<script src="../assets/main.js"></script>
+</body>
+</html>
